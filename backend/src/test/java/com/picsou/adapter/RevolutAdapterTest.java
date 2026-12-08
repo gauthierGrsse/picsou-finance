@@ -4,6 +4,7 @@ import com.picsou.adapter.sidecar.SidecarAuthenticationException;
 import com.picsou.adapter.sidecar.SidecarWebClientFactory;
 import com.picsou.exception.SyncException;
 import com.picsou.model.CategoryKind;
+import com.picsou.port.RevolutPort;
 import com.picsou.service.sync.SyncProgressService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -18,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 
 class RevolutAdapterTest {
@@ -119,6 +122,29 @@ class RevolutAdapterTest {
             assertThat(accounts).singleElement().satisfies(account ->
                 assertThat(account.txns()).singleElement().satisfies(transaction ->
                     assertThat(transaction.kind()).isEqualTo(CategoryKind.TRANSFER)));
+        }
+    }
+
+    @Test
+    void sync_keepsOnlyTheLegInThePocketsCurrencyWhenAnExchangeSharesOneId() throws Exception {
+        try (TestServer server = TestServer.start(exchange -> respond(exchange, 200, """
+            {"accounts":[{"externalId":"wallet-eur","name":"Wallet","type":"CHECKING","balance":10,
+              "currency":"EUR","transactions":[
+                {"externalId":"fx-1","date":"2026-09-20","description":"Exchanged to USD",
+                 "amount":-100,"currency":"EUR","counterparty":null},
+                {"externalId":"fx-1","date":"2026-09-20","description":"Exchanged to USD",
+                 "amount":108.5,"currency":"USD","counterparty":null},
+                {"externalId":"card-1","date":"2026-09-21","description":"Cafe",
+                 "amount":-3.2,"counterparty":"Cafe"}]}]}
+            """))) {
+            var accounts = adapter(server).sync("+336****0000", "123456", 5L, false);
+
+            assertThat(accounts).singleElement().satisfies(account ->
+                assertThat(account.txns())
+                    .extracting(RevolutPort.RevolutTxn::externalId, RevolutPort.RevolutTxn::amount)
+                    .containsExactly(
+                        tuple("fx-1", new BigDecimal("-100")),
+                        tuple("card-1", new BigDecimal("-3.2"))));
         }
     }
 

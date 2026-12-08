@@ -134,6 +134,14 @@ public class RevolutAdapter implements RevolutPort {
 
             List<RevolutTxn> txns = new ArrayList<>();
             for (JsonNode txNode : accNode.path("transactions")) {
+                // Since revolut-auth 1.2.0 a row carries its leg's own currency, and both legs
+                // of an exchange can sit in one pocket's feed under the same id. Only the leg in
+                // the pocket's currency belongs here: the other one is booked by the pocket of
+                // its own currency, and would collide on the id or land at the wrong amount.
+                String txCurrency = textOrNull(txNode, "currency");
+                if (txCurrency != null && !txCurrency.equalsIgnoreCase(currency)) {
+                    continue;
+                }
                 txns.add(new RevolutTxn(
                     textOrNull(txNode, "externalId"),
                     LocalDate.parse(txNode.path("date").asText()),

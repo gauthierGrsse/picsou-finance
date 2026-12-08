@@ -220,6 +220,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Ready for the revolut-auth 1.2.0 sidecar: one leg per currency exchange.** From 1.2.0 the
+  sidecar sends each row's own currency, and both legs of an exchange can share one id in a
+  pocket's feed. The backend keeps only the leg in the pocket's currency, so the second leg can
+  no longer collide on the id or be booked in euros at its foreign amount. Rows without a
+  currency, as the 1.1.0 sidecar sends them, are read as before.
 - **Add account and Sync all now list every sidecar connector.** American Express, CORUM and
   Sofidy were missing from both windows. An expired CORUM or Sofidy session stays listed in
   Sync all with a reconnect button while you still hold one of their SCPI accounts, instead

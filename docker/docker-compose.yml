@@ -143,7 +143,11 @@ services:
       APP_SIDECAR_API_KEY: ${APP_SIDECAR_API_KEY:?Set APP_SIDECAR_API_KEY}
 
   revolut-auth:
-    image: ghcr.io/cloeille/picsou-finance/revolut-auth:latest
+    # Pinned to upstream's published 1.2.0 sidecar, ahead of the 1.1.0 sources under
+    # services/revolut-auth: it clears a stale Xvfb lock on restart, stops reading parked
+    # hCaptcha frames as a challenge and pages transactions on their creation date. Deploy it
+    # with --no-build: building here would tag the older sources as 1.2.0.
+    image: ghcr.io/cloeille/picsou-finance/revolut-auth:1.2.0
     build:
       context: ../services/revolut-auth
       dockerfile: Dockerfile
